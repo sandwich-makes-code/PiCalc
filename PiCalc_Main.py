@@ -551,7 +551,7 @@ class MainWindow(QWidget):
                     lambda checked=False, value=text: self.press_button(value)
                 )
 
-        self.more_options_button = QPushButton("〉")
+        self.more_options_button = QPushButton("⟩")
         self.more_options_button.setFixedSize(36, 56)
         self.more_options_button.setStyleSheet(
             "background: transparent; border: none; color: white; font-size: 30px"
@@ -633,7 +633,7 @@ class MainWindow(QWidget):
             self.finish_close_parenthesis_animation
         )
 
-        self.back_options_button = QPushButton("〈")
+        self.back_options_button = QPushButton(" ⟨")
         self.back_options_button.setFixedSize(36, 56)
         self.back_options_button.setStyleSheet(
             "background: transparent; border: none; color: white; font-size: 30px"
