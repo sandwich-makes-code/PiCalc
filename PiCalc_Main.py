@@ -1362,7 +1362,7 @@ class MainWindow(QWidget):
         self.label2.setText(expression)
         self.last_result = result
         self.last_operation = None
-        self.label1.setText(self.format_result(result))
+        self.set_display_text(self.format_result(result))
         self.close_settings()
 
     def power_dialog_target_geometry(self):
@@ -1777,7 +1777,7 @@ class MainWindow(QWidget):
         already_set = self.formatting_enabled == enabled
         self.formatting_enabled = enabled
         if self.last_result is not None:
-            self.label1.setText(self.format_result(self.last_result))
+            self.set_display_text(self.format_result(self.last_result))
         if not show_message:
             return
 
@@ -2261,6 +2261,20 @@ class MainWindow(QWidget):
         finally:
             self.update_close_parenthesis_button()
 
+    def set_display_text(self, text):
+        available_width = max(
+            1,
+            self.width()
+            - 150,
+        )
+        if self.label1.fontMetrics().horizontalAdvance(text) <= available_width:
+            self.label1.setText(text)
+            return True
+        self.show_error_toast(
+            "Cannot calculate further due to screen size limitation"
+        )
+        return False
+
     def _press_button(self, value):
         if self.last_result is not None and value not in ("AC", "="):
             self.last_result = None
@@ -2296,11 +2310,14 @@ class MainWindow(QWidget):
                 except (SyntaxError, ValueError, OverflowError):
                     self.show_error_toast("You can't calculate that expression")
                     return
+                if not self.set_display_text(
+                    self.format_result(result)
+                ):
+                    return
                 self.label2.setText(expression)
                 self.last_result = result
                 self.calculation_history.insert(0, (expression, result))
                 del self.calculation_history[20:]
-                self.label1.setText(self.format_result(result))
                 return
 
             expression = self.label1.text()
@@ -2315,12 +2332,15 @@ class MainWindow(QWidget):
             except (SyntaxError, ValueError, OverflowError):
                 self.show_error_toast("You can't calculate that expression")
                 return
+            if not self.set_display_text(
+                self.format_result(result)
+            ):
+                return
             self.label2.setText(expression)
             self.last_result = result
             self.last_operation = self.get_last_operation(expression)
             self.calculation_history.insert(0, (expression, result))
             del self.calculation_history[20:]
-            self.label1.setText(self.format_result(result))
         elif value == "+/-":
             self.last_result = None
             self.toggle_sign()
@@ -2329,43 +2349,43 @@ class MainWindow(QWidget):
             current = self.label1.text()
             if value == "(":
                 if current == "0":
-                    self.label1.setText("(")
+                    self.set_display_text("(")
                 elif current[-1].isdigit() or current[-1] == ")":
-                    self.label1.setText(current + "×(")
+                    self.set_display_text(current + "×(")
                 else:
-                    self.label1.setText(current + "(")
+                    self.set_display_text(current + "(")
             elif current.count("(") <= current.count(")") or not current:
                 self.show_error_toast("No opening parenthesis to close")
             elif current[-1] in "+-×÷(":
                 self.show_error_toast("Enter a number before )")
             else:
-                self.label1.setText(current + ")")
+                self.set_display_text(current + ")")
         elif value.isdigit():
             self.last_result = None
             current = self.label1.text()
             number_start = self.current_number_start(current)
             if number_start is not None and current[number_start:] in ("0", "-0"):
                 sign = "-" if current[number_start:].startswith("-") else ""
-                self.label1.setText(current[:number_start] + sign + value)
+                self.set_display_text(current[:number_start] + sign + value)
             elif current.endswith(")"):
-                self.label1.setText(current + "×" + value)
+                self.set_display_text(current + "×" + value)
             else:
-                self.label1.setText(value if current == "0" else current + value)
+                self.set_display_text(value if current == "0" else current + value)
         elif value == ".":
             self.last_result = None
             current = self.label1.text()
             number_start = self.current_number_start(current)
             if number_start is None:
                 separator = "×" if current.endswith(")") else ""
-                self.label1.setText(current + separator + "0.")
+                self.set_display_text(current + separator + "0.")
             elif "." not in current[number_start:]:
-                self.label1.setText(current + value)
+                self.set_display_text(current + value)
         elif value in "+-×÷":
             self.last_result = None
             current = self.label1.text()
             if current.endswith("("):
                 if value == "-":
-                    self.label1.setText(current + value)
+                    self.set_display_text(current + value)
                 else:
                     self.show_error_toast("Enter a number inside parentheses")
                 return
@@ -2375,13 +2395,13 @@ class MainWindow(QWidget):
                 current = current[:-1]
             if current.endswith("("):
                 if value == "-":
-                    self.label1.setText(current + value)
+                    self.set_display_text(current + value)
                 else:
                     self.show_error_toast("Enter a number inside parentheses")
                 return
             if current and current[-1] in "+-×÷":
                 current = current[:-1]
-            self.label1.setText(current + value)
+            self.set_display_text(current + value)
 
     def apply_percent(self):
         expression = self.label1.text()
@@ -2415,7 +2435,7 @@ class MainWindow(QWidget):
             result = base * number / 100
 
         self.last_result = None
-        self.label1.setText(prefix + self.format_result(result))
+        self.set_display_text(prefix + self.format_result(result))
 
     def current_number_start(self, text):
         start = len(text)
@@ -2448,14 +2468,14 @@ class MainWindow(QWidget):
         number_start = self.current_number_start(text)
         if number_start is None:
             if text.endswith("-") and (len(text) == 1 or text[-2] in "+-×÷"):
-                self.label1.setText(text[:-1] or "0")
+                self.set_display_text(text[:-1] or "0")
             elif text.endswith(("+", "-", "×", "÷")):
-                self.label1.setText(text + "-")
+                self.set_display_text(text + "-")
             return
 
         number = text[number_start:]
         toggled_number = number[1:] if number.startswith("-") else "-" + number
-        self.label1.setText(text[:number_start] + toggled_number)
+        self.set_display_text(text[:number_start] + toggled_number)
 
 
 if __name__ == "__main__":
